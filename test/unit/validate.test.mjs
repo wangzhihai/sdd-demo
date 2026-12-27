@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { couponInput, InputError, listInput, memberInput } from '../../src/validate.mjs'
+import { claimsInput, couponInput, InputError, listInput, memberInput } from '../../src/validate.mjs'
 
 test('接受合法的优惠券，并去掉名称两端空格', () => {
   assert.deepEqual(couponInput({ name: ' 满减 ', stock: 0 }), { name: '满减', stock: 0 })
@@ -27,4 +27,16 @@ test('列表参数仅在缺省时使用默认值，显式 false 不筛选', () =
         error => error instanceof InputError && error.message.includes(key))
     }
   }
+})
+
+test('查询会员号去掉首尾空白，保留大小写和内部空格', () => {
+  assert.equal(claimsInput(new URLSearchParams({ memberId: '  Ab 李  ' })), 'Ab 李')
+})
+
+test('查询拒绝缺失、空白、重复和含 NUL 的会员号，原领取校验保持不变', () => {
+  for (const query of ['', 'memberId=', 'memberId=+', 'memberId=a&memberId=a', 'memberId=a%00b']) {
+    assert.throws(() => claimsInput(new URLSearchParams(query)),
+      error => error instanceof InputError && error.message.includes('memberId'))
+  }
+  assert.equal(memberInput({ memberId: 'a\0b' }), 'a\0b')
 })

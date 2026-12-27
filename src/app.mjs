@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { couponInput, InputError, listInput, memberInput } from './validate.mjs'
+import { claimsInput, couponInput, InputError, listInput, memberInput } from './validate.mjs'
 
 async function readJson(request) {
   let text = ''
@@ -79,11 +79,24 @@ async function listCoupons(pool, { page, pageSize, available }) {
   return [200, { ...rows[0], page, pageSize }]
 }
 
+async function listClaims(pool, memberId) {
+  const { rows } = await pool.query(`
+    SELECT c.id AS "couponId", c.name, cl.created_at AS "claimedAt"
+    FROM claims cl JOIN coupons c ON c.id = cl.coupon_id
+    WHERE cl.member_id = $1
+    ORDER BY cl.created_at DESC, cl.coupon_id DESC
+  `, [memberId])
+  return [200, { items: rows }]
+}
+
 async function route(pool, request) {
   const { pathname, searchParams } = new URL(request.url, 'http://localhost')
   if (request.method === 'GET' && pathname === '/health') {
     await pool.query('SELECT 1')
     return [200, { status: 'ok' }]
+  }
+  if (request.method === 'GET' && pathname === '/claims') {
+    return listClaims(pool, claimsInput(searchParams))
   }
   if (request.method === 'GET' && pathname === '/coupons') {
     return listCoupons(pool, listInput(searchParams))

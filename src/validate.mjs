@@ -11,6 +11,14 @@ export function memberInput({ memberId } = {}) {
   return memberId.trim()
 }
 
+export function claimsInput(params) {
+  const values = params.getAll('memberId')
+  if (values.length > 1) throw new InputError('memberId 不可重复')
+  const memberId = memberInput({ memberId: values[0] })
+  if (memberId.includes('\0')) throw new InputError('memberId 不可包含 NUL 字符')
+  return memberId
+}
+
 export function listInput(params) {
   function single(key, fallback) {
     const values = params.getAll(key)
