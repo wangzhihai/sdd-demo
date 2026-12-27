@@ -1,0 +1,22 @@
+# Orca 项目配置（规范 v2.1 第 06 章）。
+# setup 取自新 Worktree 中的本文件；archive 取自 Orca 登记的主检出目录，因此须先合入主干并更新该目录。
+# 脚本以 bash 执行，任一行失败即停止。Windows 原生环境默认按 .cmd 语法执行，须改写 archive 中的 if。
+
+# 必须保留：默认不等初始化完成就启动 Agent。
+setupAgentStartupPolicy: wait-for-setup
+
+scripts:
+  setup: |
+    npm ci
+    node scripts/init-worktree-env.mjs -- node scripts/test-db.mjs create -- npm run migrate
+
+  # 失败时 Orca 会阻止删除 Worktree，以免留下测试库。从未初始化或已手动清理过时跳过。
+  # Android 项目：取消 android-device 一行的注释，它必须在 --clean 之前。
+  # 没有数据库的项目：setup 只保留 init-worktree-env.mjs，archive 中去掉“-- node scripts/test-db.mjs drop”。
+  archive: |
+    if [ -f .env.test ]; then
+      # node scripts/android-device.mjs stop
+      node scripts/init-worktree-env.mjs --clean -- node scripts/test-db.mjs drop
+    else
+      echo "没有 .env.test，跳过测试环境清理"
+    fi

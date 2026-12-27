@@ -1,0 +1,20 @@
+{
+  "name": "sdd-demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.20"
+  },
+  "scripts": {
+    "check": "node --check src/app.mjs && node --check src/server.mjs && node --check db/migrate.mjs",
+    "migrate": "node db/migrate.mjs",
+    "start": "node src/server.mjs",
+    "test:unit": "node test/run.mjs test/unit",
+    "test:all": "node test/run.mjs test/unit test/integration",
+    "test:acceptance": "node test/run.mjs tests/acceptance"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}

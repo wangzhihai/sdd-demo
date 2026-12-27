@@ -1,0 +1,15 @@
+- **Orca 版本**：1.4.323
+- **Run ID**：`run_e6b1dc7e6dc0`
+- **Spec SHA**：`727b2160dfc02c6ea05dc240081432fc4ee6bcae`
+- **返工记录**：无
+- **人的额外安排**：冻结后先不派发，等人通知（人已于 REQ-002 合入主干后通知开始派发，此项已解除）
+- **主干同步**：派发前合入 `origin/main` `0ea59bc`（含 REQ-002 取消领取）。冻结规格 v1.0 仍然适用，无需变更：表结构与现有 `GET` 接口未变；取消领取只会让 `claimed` 减 1，名额退回后的券按 AC-05 的 `claimed < stock` 重新出现
+- **实现结果**：第 1 轮 `5eef450ae95c6d4ced9d25d27bb967d4fc1049c9`，派发基线 `fcad8e43f5bc8b5fca194896b10b8ce22ab94383`，`integrate` 检查通过
+- **审验结果**：第 1 次 `PASS`，Verified SHA `0117a1366187ed98018d904c67fed3e076ab5d97`；1 个 Minor、1 个 Nit，均放行并写入 `delivery.md`
+- **人工验收**：wangzhihai 于 2026-12-27 05:33 验收通过规格 v1.0，并接受数据到百万级时查询变慢的现状（Minor，不修）
+
+- [x] 1.1 实现列表接口与参数校验（`src/app.mjs`、`src/validate.mjs`），按 TDD 补充 `test/` 下的测试
+- [x] 1.2 在 `README.md` 的接口表中补充该接口
+- [x] 2.1 合入 `origin/main`，构建并跑单元测试，推送候选提交
+- [x] 3.1 异构模型独立审验，覆盖全部 AC/INV
+- [x] 4.1 生成 `delivery.md`，通过 `uat` 检查，由人验收

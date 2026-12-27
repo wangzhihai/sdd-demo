@@ -1,0 +1,55 @@
+# 重跑全量回归与验收测试，以真实退出码为准（规范 v2.1 第 04、05 章）。在主干分支保护中设为必需检查。
+# 不要加 concurrency.cancel-in-progress：随后推送报告会取消 Verified SHA 的运行，使其不能作为证据。
+name: sdd-acceptance
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # 启用 pipefail，管道中的失败不会被忽略
+
+jobs:
+  sdd-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30 # 主 Agent 等待 CI 的超时须大于此值
+    services:
+      postgres: # 与生产同类型的真实数据库；账号与 .env.test.template 一致
+        image: postgres:18
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U test" --health-interval 5s --health-timeout 5s --health-retries 10
+      # 使用 Redis 时取消注释
+      # redis:
+      #   image: redis:<与生产一致的版本>
+      #   ports: ['6379:6379']
+      #   options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7 # scripts/ 需要 Node 18.3+；其他语言的项目在此后加上对应的 setup 步骤
+        with:
+          node-version: 24
+      - name: 安装依赖
+        run: npm ci
+      - name: 生成测试环境、建库并迁移
+        run: node scripts/init-worktree-env.mjs -- node scripts/test-db.mjs create -- npm run migrate
+      # 经由 init-worktree-env.mjs 执行，以传入 .env.test 中的变量。-- 之后只能是一条命令，不支持 && 与管道。
+      - name: 全量回归
+        run: node scripts/init-worktree-env.mjs -- npm run test:all
+      - name: 验收测试 # 须确认 0 个用例时该命令会失败
+        run: node scripts/init-worktree-env.mjs -- npm run test:acceptance
+      # 需要保留测试报告时取消注释
+      # - uses: actions/upload-artifact@v7
+      #   if: always()
+      #   with:
+      #     name: test-reports
+      #     path: <测试报告目录>

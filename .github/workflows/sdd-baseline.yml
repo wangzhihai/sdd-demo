@@ -1,0 +1,27 @@
+# 合入门禁：检查双基线、验收矩阵与证据（规范 v2.1 第 04 章）。在主干分支保护中设为必需检查。
+# 需求归档前必然失败，属正常现象。主干不叫 main 时，替换本文件中的 main。
+name: sdd-baseline
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  sdd-baseline:
+    if: startsWith(github.head_ref, 'feat/req-') # 只检查需求分支；其他分支会跳过，平台视为通过
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }} # 不能用默认的临时合并提交
+          fetch-depth: 0 # 需要完整历史与 origin/main
+          persist-credentials: false
+      - name: 检查基线与证据
+        # 从主干取脚本，避免需求分支自行修改检查规则；需求号取自 PR 的源分支名
+        run: |
+          git show origin/main:scripts/sdd-check-baseline.mjs > "$RUNNER_TEMP/check.mjs"
+          node "$RUNNER_TEMP/check.mjs" --phase merge --main origin/main
