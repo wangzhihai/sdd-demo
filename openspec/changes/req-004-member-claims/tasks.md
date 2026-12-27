@@ -4,9 +4,10 @@
 - **返工记录**：无
 - **实现结果**：第 1 轮 `327d240e53351480d0141c9c270ff98659145463`，派发基线 `83e04651484de5752a28541e81c8c4e766d178da`，`integrate` 检查通过
 - **审验结果**：第 1 次 `PASS`，Verified SHA `1a08acec7184300bedb530304bf129d6d276aab8`；2 个 Minor，均放行并写入 `delivery.md`
+- **人工验收**：wangzhihai 于 2026-12-27 06:33 验收通过规格 v1.0，接受全部默认假设，两条 Minor 暂不处理
 
 - [x] 1.1 实现 `GET /claims` 与参数校验（`src/app.mjs`、`src/validate.mjs`），按 TDD 补充 `test/` 下的测试
 - [x] 1.2 在 `README.md` 的接口表中补充该接口
 - [x] 2.1 合入 `origin/main`，构建并跑单元测试，推送候选提交
 - [x] 3.1 异构模型独立审验，覆盖全部 AC/INV
-- [ ] 4.1 生成 `delivery.md`，通过 `uat` 检查，由人验收
+- [x] 4.1 生成 `delivery.md`，通过 `uat` 检查，由人验收
