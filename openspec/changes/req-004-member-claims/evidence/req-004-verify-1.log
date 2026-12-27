@@ -1,0 +1,870 @@
+# [REQ-004] 第 1 次审验最终验证  2026-12-27T14:28:17Z
+Verified SHA: 1a08acec7184300bedb530304bf129d6d276aab8
+node v24.21.0
+$ git status --porcelain --untracked-files=all
+（以上为空即工作区干净）
+$ git diff --stat bb24a9b8b785ff72714813171802743d3b567490 HEAD
+ tests/acceptance/member-claims.test.mjs | 471 ++++++++++++++++++++++++++++++++
+ 1 file changed, 471 insertions(+)
+
+$ npm run check
+
+> sdd-demo@0.1.0 check
+> node --check src/app.mjs && node --check src/server.mjs && node --check db/migrate.mjs
+
+退出码：0
+
+$ node scripts/init-worktree-env.mjs -- npm run test:all
+已生成 .env.test
+  端口 26960–26969
+  测试库 test_req_004_member_claims_verify_d8221a18
+  Redis 前缀 test_req_004_member_claims_verify_d8221a18:
+
+> sdd-demo@0.1.0 test:all
+> node test/run.mjs test/unit test/integration
+
+✔ AC-01 只删除指定会员的领取并退回一个名额 (126.421656ms)
+✔ AC-02 其他会员可领取退回的名额 (58.224304ms)
+✔ AC-03 本人取消后可再次领取 (30.1897ms)
+✔ AC-04 未领取或重复取消均不退名额 (38.008812ms)
+✔ AC-05 券不存在或请求体无效时拒绝取消 (29.852148ms)
+✔ INV-01 并发取消只有一次成功 (97.066911ms)
+✔ INV-02 本人重复领取先等券锁，取消随后排队，不发生死锁 (50.020939ms)
+✔ INV-02 取消与本人及其他会员并发领取不超发、不死锁 (68.43703ms)
+数据库连接错误 57P01 terminating connection due to administrator command
+✔ 空闲数据库连接被断开后服务仍可用 (6.244349ms)
+error: new row for relation "coupons" violates check constraint "fail_cancel_508"
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:56:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 220,
+  severity: 'ERROR',
+  code: '23514',
+  detail: 'Failing row contains (508, 取消测试, 1, 0).',
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: undefined,
+  schema: 'public',
+  table: 'coupons',
+  column: undefined,
+  dataType: undefined,
+  constraint: 'fail_cancel_508',
+  file: 'execMain.c',
+  line: '2092',
+  routine: 'ExecConstraints'
+}
+✔ INV-03 退回名额时数据库报错会回滚删除，解除故障后可重试 (42.17249ms)
+✔ 按完整领取时间倒序，同刻按编号倒序，仅返回指定会员的券 (94.456585ms)
+✔ 编码后的会员号去掉首尾空白后区分大小写精确匹配 (119.013479ms)
+✔ 重复领取和已领完不增加记录，取消后再领返回新时间 (103.356186ms)
+✔ 合法和非法查询均不改变数据，非法查询仅返回会员号错误 (59.477264ms)
+✔ 并发领取与取消仅在提交后影响查询 (53.846963ms)
+✔ 创建并查询优惠券 (78.44956ms)
+✔ 同一会员重复领取时失败，且不多扣库存 (24.784131ms)
+✔ 并发领取时不超发 (155.694718ms)
+✔ 参数错误返回 400，不存在返回 404 (9.323385ms)
+✔ 默认按编号倒序，逐页无遗漏，越界保留总数 (242.067994ms)
+✔ 筛选后分页，领完后隐藏，取消领取后重新出现 (67.620511ms)
+✔ 合法和非法查询均不改变优惠券或领取记录 (65.251718ms)
+✔ 并发创建、领取时列表长度与总数一致 (138.19401ms)
+✔ 拒绝重复、越界、非十进制整数和错误布尔值 (62.189384ms)
+✔ 接受合法的优惠券，并去掉名称两端空格 (2.482278ms)
+✔ 拒绝空名称、负数与非整数库存 (0.983517ms)
+✔ 拒绝空会员号 (0.380227ms)
+✔ 列表参数仅在缺省时使用默认值，显式 false 不筛选 (2.932981ms)
+✔ 查询会员号去掉首尾空白，保留大小写和内部空格 (0.348248ms)
+✔ 查询拒绝缺失、空白、重复和含 NUL 的会员号，原领取校验保持不变 (0.456916ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 765.372315
+退出码：0
+
+$ node scripts/init-worktree-env.mjs -- npm run test:acceptance
+已生成 .env.test
+  端口 26960–26969
+  测试库 test_req_004_member_claims_verify_d8221a18
+  Redis 前缀 test_req_004_member_claims_verify_d8221a18:
+
+> sdd-demo@0.1.0 test:acceptance
+> node test/run.mjs tests/acceptance
+
+✔ AC-01 取消成功：只删除本人在该券的记录，名额恰好退回一个 (283.213013ms)
+✔ AC-01 memberId 与领取一致：去掉两端空格，特殊字符原样匹配 (71.703228ms)
+✔ AC-02 名额退回后其他人可以领取 (29.424349ms)
+✔ AC-03 取消后本人可以再次领取；名额已被他人领走时返回已领完 (73.164335ms)
+✔ AC-04 未领取或已取消：返回 404，数据不变 (49.752796ms)
+✔ AC-05 优惠券不存在返回 404 (10.28439ms)
+✔ AC-05 请求体不合法返回 400，数据不变 (56.848869ms)
+✔ INV-01 同一会员并发取消：恰好一次成功，只退一个名额 (802.386578ms)
+✔ INV-01 不同会员并发取消：各退一个名额，不丢失更新 (186.018518ms)
+✔ INV-02 同一会员的领取与取消交错：不因死锁返回 500 (56.934795ms)
+✔ INV-02 取消先排队、本人与他人的领取随后：退回的名额恰好再被领走一次 (82.421738ms)
+✔ INV-02 两个服务实例上反复取消与领取：成功次数与落库一致，无 500 (1553.139269ms)
+✔ INV-02 领完的券上取消与领取大量并发：不超发、无 500 (2652.738436ms)
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:56:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_562() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:56:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_562() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:56:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_562() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:56:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_562() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:56:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_562() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:56:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_562() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:56:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_562() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:56:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_562() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:56:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_562() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:56:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_562() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:56:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_562() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:56:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_562() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+✔ INV-03 退回名额时失败：返回 500 并整体回滚，恢复后可以取消 (96.232688ms)
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:57:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_563() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:57:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_563() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:57:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_563() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:57:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_563() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:57:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_563() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:57:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_563() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:57:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_563() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:57:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_563() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:57:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_563() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:57:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_563() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:57:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_563() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+error: 注入故障
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:57:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 128,
+  severity: 'ERROR',
+  code: 'P0001',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'PL/pgSQL function req002_fault_563() line 1 at RAISE',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'pl_exec.c',
+  line: '3925',
+  routine: 'exec_stmt_raise'
+}
+✔ INV-03 提交时失败：返回 500 并整体回滚，恢复后可以取消 (105.301527ms)
+数据库连接错误 undefined Connection terminated unexpectedly
+Error: Connection terminated unexpectedly
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:60:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25)
+✔ INV-03 停在 UPDATE 时连接中断：返回 500 并整体回滚，服务仍可用 (324.375505ms)
+数据库连接错误 undefined Connection terminated unexpectedly
+Error: Connection terminated unexpectedly
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:60:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25)
+✔ INV-03 停在 COMMIT 时连接中断：返回 500 并整体回滚，服务仍可用 (293.134665ms)
+数据库连接错误 undefined Connection terminated unexpectedly
+Error: Connection terminated unexpectedly
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:60:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25)
+数据库连接错误 undefined Connection terminated unexpectedly
+Error: Connection terminated unexpectedly
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:60:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25)
+数据库连接错误 undefined Connection terminated unexpectedly
+Error: Connection terminated unexpectedly
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:60:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25)
+数据库连接错误 undefined Connection terminated unexpectedly
+Error: Connection terminated unexpectedly
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:60:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25)
+数据库连接错误 undefined Connection terminated unexpectedly
+Error: Connection terminated unexpectedly
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:60:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25)
+数据库连接错误 undefined Connection terminated unexpectedly
+Error: Connection terminated unexpectedly
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:60:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25)
+数据库连接错误 undefined Connection terminated unexpectedly
+Error: Connection terminated unexpectedly
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:60:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25)
+数据库连接错误 undefined Connection terminated unexpectedly
+Error: Connection terminated unexpectedly
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:60:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25)
+数据库连接错误 undefined Connection terminated unexpectedly
+Error: Connection terminated unexpectedly
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:60:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25)
+数据库连接错误 undefined Connection terminated unexpectedly
+Error: Connection terminated unexpectedly
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:60:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25)
+✔ INV-03 连接池中的连接全部中断：在途取消返回 500，排队的取消用新连接完成 (505.184215ms)
+数据库连接错误 57P01 terminating connection due to administrator command
+数据库连接错误 57P01 terminating connection due to administrator command
+数据库连接错误 57P01 terminating connection due to administrator command
+数据库连接错误 57P01 terminating connection due to administrator command
+数据库连接错误 57P01 terminating connection due to administrator command
+✔ INV-03 空闲连接全部中断：服务进程不退出，之后可以取消 (308.442752ms)
+✔ 回归：领取接口不受路由改动影响，取消路径不接受其他方法 (76.100916ms)
+✔ [REQ-003] AC-01 默认分页：编号最大的 20 张，按编号从大到小 (737.5491ms)
+✔ [REQ-003] AC-01 只传部分参数时其余取默认值，未约定的参数被忽略 (110.916307ms)
+✔ [REQ-003] AC-02 逐页浏览：不重复、不遗漏，各页 total 相同 (281.633013ms)
+✔ [REQ-003] AC-03 没有数据的页：200 与空数组，total 为实际总数 (99.683825ms)
+✔ [REQ-003] AC-04 参数不合法：返回 400，并指明出错的参数名 (184.462585ms)
+✔ [REQ-003] AC-04 边界上的合法值可以接受 (22.728645ms)
+✔ [REQ-003] AC-05 筛选还有名额的券：total 与分页按筛选后的结果计算 (242.266096ms)
+✔ [REQ-003] AC-06 不传 available 与 available=false 相同，都包含全部优惠券 (88.634431ms)
+✔ [REQ-003] AC-07 名额变化后立即生效：领完后消失，取消领取后重新出现 (267.884845ms)
+✔ [REQ-003] INV-01 与创建、领取、取消并发：每次响应的 items 与 total 一致 (2395.672035ms)
+error: cannot execute INSERT in a read-only transaction
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg-pool/index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async route (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:106:22)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 118,
+  severity: 'ERROR',
+  code: '25006',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: undefined,
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'utility.c',
+  line: '407',
+  routine: 'PreventCommandIfReadOnly'
+}
+✔ [REQ-003] INV-02 查询不改变 coupons 与 claims (343.436488ms)
+✔ 服务能启动，健康检查返回 200 (227.653566ms)
+✔ [REQ-004] AC-01 恰好返回本人领取的全部券，名称与领取时间正确 (613.650243ms)
+✔ [REQ-004] AC-01 一次返回全部结果，没有数量上限，未约定的参数被忽略 (619.66006ms)
+✔ [REQ-004] AC-01 领取时间始终是 UTC 毫秒，不受进程与数据库时区影响 (550.97874ms)
+✔ [REQ-004] AC-01 回归：只新增 GET /claims，现有接口与其他路径不变 (51.950314ms)
+✔ [REQ-004] AC-02 按完整精度从新到旧，时间相同时编号大的在前 (71.9764ms)
+✔ [REQ-004] AC-03 从未领取或已全部取消：200 与空数组 (65.093195ms)
+✔ [REQ-004] AC-04 取消后只剩另一张；重新领取后恰好出现一次，时间为重新领取的时间 (125.340892ms)
+✔ [REQ-004] AC-05 特殊字符与相似会员号互不混淆，首尾空白不影响匹配 (1213.838456ms)
+✔ [REQ-004] AC-06 参数不合法：400 且只返回指明 memberId 的错误 (52.752326ms)
+✔ [REQ-004] INV-01 领取停在 INSERT：提交前查不到，提交后立即查到 (130.460992ms)
+✔ [REQ-004] INV-01 领取停在 COMMIT：提交前查不到，提交后立即查到 (100.657066ms)
+✔ [REQ-004] INV-01 取消停在 DELETE：提交前仍返回该券，提交后不再返回 (105.841829ms)
+✔ [REQ-004] INV-01 取消停在 COMMIT：提交前仍返回该券，提交后不再返回 (117.564029ms)
+数据库连接错误 undefined Connection terminated unexpectedly
+Error: Connection terminated unexpectedly
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async claim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:32:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25)
+数据库连接错误 undefined Connection terminated unexpectedly
+Error: Connection terminated unexpectedly
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async cancelClaim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:60:5)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25)
+✔ [REQ-004] INV-01 领取与取消在提交前中断：回滚后查询结果与原来相同 (130.286726ms)
+✔ [REQ-004] INV-01 争抢最后一个名额：失败的会员在任何时刻都查不到该券 (1514.985735ms)
+✔ [REQ-004] INV-01 两个服务实例上持续领取与取消：每次查询都与已提交的状态一致 (1478.75853ms)
+error: terminating connection due to administrator command
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg-pool/index.js:45:11
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async listClaims (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:83:20)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 120,
+  severity: 'FATAL',
+  code: '57P01',
+  detail: undefined,
+  hint: undefined,
+  position: '79',
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: undefined,
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'postgres.c',
+  line: '3358',
+  routine: 'ProcessInterrupts'
+}
+✔ [REQ-004] INV-01 查询中途数据库断开：返回 500 而不是空列表，之后恢复 (24.869781ms)
+error: cannot execute UPDATE in a read-only transaction
+    at /home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async claim (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:22:21)
+    at async Server.<anonymous> (file:///home/ubuntu/orca/workspaces/sdd-demo-github/req-004-member-claims-verify/src/app.mjs:135:25) {
+  length: 118,
+  severity: 'ERROR',
+  code: '25006',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: undefined,
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'utility.c',
+  line: '407',
+  routine: 'PreventCommandIfReadOnly'
+}
+✔ [REQ-004] INV-02 合法与不合法的查询都不改变 coupons 与 claims (382.107274ms)
+ℹ tests 50
+ℹ suites 0
+ℹ pass 50
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7818.979831
+退出码：0
+
+$ git status --porcelain（验证后）
+1a08acec7184300bedb530304bf129d6d276aab8
