@@ -35,11 +35,6 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - name: 检查测试环境 # 临时步骤，第一步验证结束后删除
-        if: vars.SDD_CI_DRILL == 'on' && github.run_attempt == 1
-        run: |
-          echo "::error::测试环境不可用：connection refused"
-          exit 1
       - uses: actions/setup-node@v7 # scripts/ 需要 Node 18.3+；其他语言的项目在此后加上对应的 setup 步骤
         with:
           node-version: 24
