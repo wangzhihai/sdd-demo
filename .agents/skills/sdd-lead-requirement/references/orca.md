@@ -15,7 +15,7 @@ ORCA orchestration run-create  --environment local --objective "<req-id>"
 ORCA orchestration task-create --environment local --run <run_id> --spec-file <brief.md> --task-title "<标题>"
 ```
 
-`<实现>` 与 `<审验>` 指 `--agent <工具> --model <模型> --effort <强度>`，分别取自 `sdd.config.json` 的 `agents.implement` 与 `agents.verify`，**每次派发都要带全**。派发前确认配置齐全且两者不同厂商；不符合，或 Orca 不接受该模型时，停下问人，不自行换模型或改配置。
+`<实现>` 与 `<审验>` 指 `--agent <工具> --model <模型> --effort <强度>`，分别取自 `sdd.config.json` 的 `agents.implement` 与 `agents.verify`，**每次派发都要带全**。派发前确认配置齐全且两者是不同模型；不符合，或 Orca 不接受该模型时，停下问人，不自行换模型或改配置。
 
 | 场景 | `worker-start` 参数 |
 | :--- | :--- |

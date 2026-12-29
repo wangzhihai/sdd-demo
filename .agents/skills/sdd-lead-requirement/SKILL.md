@@ -17,7 +17,7 @@ description: 作为主 Agent 负责一个 SDD 需求的全过程：澄清并冻�
 
 1. **人没有明确确认规格，不得冻结，也不得派发写代码的 Worker。** 回复含糊时再问一次。
 2. **不合并、不推送主干，不 force push，不对 `feat/<req-id>` 执行 rebase 或 squash。** 合入由人操作。
-3. **不得自己审验自己的结果。** 审验者必须是与实现者不同厂商的模型；做不到时停下通知人。
+3. **不得自己审验自己的结果。** 审验者必须用与实现者不同的模型，并在新会话中进行；做不到时停下通知人。
 4. **Worker 结束不等于审验通过。** 不用 `--deps` 串接依赖审验结论的任务，由你读完报告后再派发。
 5. **检查脚本退出码不是 0 就不能继续**；`2` 表示无法判断，不是通过。不得改脚本、测试或报告来换取通过。
 6. **不轮询 Orca。** 派发后结束回合，等待唤醒。唯一例外是用一条带超时的命令等待 CI。
@@ -50,9 +50,9 @@ git branch --show-current; git status --short; git log --oneline -8
 - `AGENTS.md` 的“项目命令”：缺少所需命令时问人，**不要猜**。
 - 根目录的 `sdd.config.json`：**先检查，再做其他事**。以下任一条不满足时，立即停下，告诉人哪里不对并请其修改，**在人答复前不写规格、不派发**：
   1. 文件存在，且 `agents.implement` 与 `agents.verify` 都有 `agent`、`model`、`effort`；
-  2. 两者的模型不同厂商（同一厂商的不同型号也不行）。
+  2. 两者是不同的模型。同一厂商的不同型号可以；只是别名或推理强度不同，算同一个模型，不行。
 
-  不得用默认值补缺，不得改由你自己实现来绕过，也不得自行修改该文件。检查通过后，若轻量模式由你自己实现，你的模型也须与审验者不同厂商。`agents.lead` 仅供人参考。
+  不得用默认值补缺，不得改由你自己实现来绕过，也不得自行修改该文件。检查通过后，若轻量模式由你自己实现，你的模型也须与审验模型不同，拿不准就派实现 Worker。`agents.lead` 仅供人参考。
 
 涉及 Android 时，同时遵守 [references/android.md](references/android.md)。
 
@@ -60,6 +60,7 @@ git branch --show-current; git status --short; git log --oneline -8
 
 1. 读相关代码，用 `brainstorming` 的方法澄清。一次只问影响结果的问题，给出选项与推荐项。不影响业务的细节自行取合理默认值，写入 Spec。
 2. 判断模式，执行中超出轻量边界时立即转为标准模式：
+   - **不走 SDD**：不改变业务规则、接口契约、数据结构与权限，如文案、文档、样式微调、开发工具配置、依赖的补丁版本升级。告诉人建议走普通 PR，由人决定后结束本 Skill；拿不准时按轻量处理。是否属于紧急修复也只能由人决定。
    - **轻量**：单模块、预计改动 ≤ 3 个文件、不改数据库结构与公共接口，不涉及并发、资金或状态流转。可省略 `design.md`。
    - **标准**：其他全部情况。
 3. 用模板写 `proposal.md`（状态 `draft`）、`specs/<能力>/spec.md`，标准模式另写 `design.md`。
@@ -87,7 +88,7 @@ Orca 只在新建 Worktree 时自动初始化。之后**每次复用 Worktree �
 1. 默认 1 个实现 Worker，直接在需求 Worktree 工作。以下 4 条**全部**满足时可并行 2 个：接口契约已冻结；修改的文件不重叠（含迁移、锁文件、公共类型）；各自能独立构建和自测；两边工作量都足够大。
 2. **先提交 `tasks.md`，再取 `git rev-parse HEAD` 作为派发基线**，填入 [assets/brief-implement.md](assets/brief-implement.md)。Brief 写到 `.sdd-tmp/briefs/`。
 3. 派发，核对回执中的基线、Agent、模型与强度，且没有 `setup skipped`，然后结束回合。Worker 运行期间不得写它所在的目录。
-4. 轻量模式可以自己实现：同样先取基线，并使用 `test-driven-development`、`systematic-debugging`、`verification-before-completion`；完成后仍由异构 Worker 审验。
+4. 轻量模式可以自己实现：同样先取基线，并使用 `test-driven-development`、`systematic-debugging`、`verification-before-completion`；完成后仍由使用不同模型的 Worker 审验。
 
 Worker 回报后，对每个实现结果**依次**执行：
 
@@ -109,7 +110,7 @@ node scripts/sdd-check-baseline.mjs --phase integrate --base <派发基线> --he
 
 ## 第 5 步：裁决审验结果
 
-先核对报告：Spec SHA 与当前一致；`git status` 干净；每个 AC/INV 都有结论、命令与退出码；`git diff --name-only <candidate> <verified>` 只含 `tests/acceptance/`（Android 另含原生验收测试）。缺项退回审验者补齐，不要自己补。
+先核对报告：是 `.md` 文件，且单独成行写明 Verified SHA 与 Spec SHA；Spec SHA 与当前一致；`git status` 干净；每个 AC/INV 都有结论、命令与退出码；`git diff --name-only <candidate> <verified>` 只含 `tests/acceptance/`（Android 另含原生验收测试）。缺项退回审验者补齐，不要自己补。
 
 然后**无论是否通过**都合入审验分支：`git merge --ff-only <审验分支>`。合入后才能更新 `tasks.md`。
 
@@ -120,7 +121,9 @@ node scripts/sdd-check-baseline.mjs --phase integrate --base <派发基线> --he
 | 只有 `Minor` / `Nit` | 放行，写入交付报告 |
 | 全部通过 | 放行，进入第 6 步 |
 
-审验使用了备选模型时，在报告中标注 `[降级审验]`；只能使用 `sdd.config.json` 中 `agents.verify.fallback` 列出的模型，且仍须与实现者不同厂商，否则视为未完成审验，通知人。
+审验使用了备选模型时，在报告中标注 `[降级审验]`；只能使用 `sdd.config.json` 中 `agents.verify.fallback` 列出的模型，且仍须与实现者的模型不同，否则视为未完成审验，通知人。
+
+实现与审验为同一厂商时，在报告中标注 `[同厂商审验]`；需求涉及资金、权限、删除数据或并发的，还要在“需人评审的代码”中列出相关位置。
 
 不得改写审验结论。认为审验者判断有误时，以冻结 Spec 为依据追问；仍有分歧则问人。
 
@@ -155,7 +158,7 @@ node scripts/sdd-check-baseline.mjs --phase integrate --base <派发基线> --he
 ## 依赖其他未合入的需求
 
 - **冻结前**：在 `proposal.md` 的“依赖需求”中写明对方分支与当前提交 SHA。
-- **之后每次同步**：把同步到的 SHA 记入 `tasks.md`，重新构建并跑测试。已有的审验结果按 [references/delivery.md](references/delivery.md) “主干前移”的规则判断是否需要复审。
+- **之后每次同步**：把同步到的 SHA 记入 `tasks.md`，重新构建并跑测试。对方尚未合入主干时，已有的审验结果一律失效，须由审验 Worker 复审。
 - **对方标记“接口变更”时**：同步并复测；影响本需求的规格时，按“规格变更”重新冻结。
 - **自己修改了其他需求依赖的公共接口时**：在 `tasks.md` 标记“接口变更”，并请人通知对方的主 Agent。
 - **合入顺序**：对方先合入主干，你再合入 `origin/main` 并归档；对方未合入时，`--phase merge` 不会通过。

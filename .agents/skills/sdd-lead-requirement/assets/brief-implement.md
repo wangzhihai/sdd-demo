@@ -9,7 +9,8 @@
 - **执行纪律**：
   - 核心业务规则、状态流转与并发逻辑遵循 TDD
   - 遇到报错或审验打回时遵循 Systematic Debugging，禁止盲改试错
-  - 不自行创建 Worktree、派生子 Agent 或合并分支，不使用 `sdd-lead-requirement`（只供主 Agent）
+  - 不自行创建 Worktree 或合并分支，不使用 `sdd-lead-requirement`（只供主 Agent）
+  - 可以使用子 Agent（含写代码），但只在当前 Worktree 工作，并遵守同样的路径限制。**全部子 Agent 结束后，由你检查改动、运行自测并提交，再回报**
   - 禁止 force push、修改外部共享环境或跳过类型检查/测试
   - 过程类 Skill 只使用 `test-driven-development`、`systematic-debugging`、`verification-before-completion`；不使用 `brainstorming`、`writing-plans` 及创建 Worktree、派生 Agent、收尾分支类的 Skill
 - **完成标准与回报格式**：

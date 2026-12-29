@@ -2,6 +2,7 @@
 
 - 负责整个需求的主 Agent：处理新需求或继续 `REQ-XXX` 时，使用 `sdd-lead-requirement` Skill。
 - 收到 Brief 的实现或审验 Worker：只按 Brief 执行，**不使用**该 Skill。
+- 不改变业务规则、接口契约、数据结构与权限的改动，以及人指定的紧急修复：走普通 PR，**不使用**该 Skill。分支不以 `feat/req-` 开头，不改 `openspec/` 与 `tests/acceptance/`。
 
 ### 项目命令
 > 从仓库根目录执行。没有的写“无”，不要留空。

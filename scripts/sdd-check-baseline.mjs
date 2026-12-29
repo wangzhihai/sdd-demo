@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SDD 最小质量门禁：证据双基线、验收矩阵与验收测试保护（规范 v2.1 第 04、05 章）。只读：不修改仓库、不联网、无第三方依赖。
+// SDD 最小质量门禁：证据双基线、审验报告、验收矩阵与验收测试保护（规范 v2.1 第 04、05 章）。只读：不修改仓库、不联网、无第三方依赖。
 import { execFileSync, spawnSync } from 'node:child_process'
 import { parseArgs } from 'node:util'
 
@@ -234,6 +234,66 @@ function checkMatrix(check, delivery, scenarios, ownTag, head, dir) {
   check('evidence', '每个 AC / INV 都有已提交的证据', evidence)
 }
 
+// 审验报告是 evidence/ 中写明双基线的 .md 文件，文件名不限；只取“Verified SHA：`…`”开头的行，不采信正文中的提及。
+function readReports(commit, dir) {
+  const reports = []
+  const problems = []
+  for (const path of listFiles(commit, `${dir}/evidence`).filter((name) => name.endsWith('.md'))) {
+    const text = readFile(commit, path)
+    const find = (name) => {
+      const line = new RegExp(`^\\s*(?:[-*]\\s+)?(?:\\*\\*)?${name}(?:\\*\\*)?\\s*[：:]\\s*(?:\\*\\*)?\\s*\`([0-9a-f]{7,64})\``, 'gim')
+      return [...new Set([...text.matchAll(line)].map((match) => match[1].toLowerCase()))]
+    }
+    const verified = find('Verified SHA')
+    const spec = find('Spec SHA')
+    if (verified.length > 1 || spec.length > 1) problems.push(`${path} 写有多个不同的基线，无法采信`)
+    else if (verified.length && spec.length) reports.push({ verified: verified[0], spec: spec[0] })
+  }
+  return { reports, problems }
+}
+
+// 自动合并且双方没有改同一文件时，合并结果中的每个文件必然与改过它的一方相同；据此识别夹带或丢弃的改动。
+function mergeProblems(commit, [ours, theirs], main) {
+  const name = `合并提交 ${short(commit)}`
+  if (!main) throw new UsageError(`${name} 之后没有重新审验，须传入 --main 才能判断它是否只合入了主干`)
+  if (!isAncestor(theirs, main)) return [`${name} 的来源不是主干`]
+  const base = git('merge-base', ours, theirs).trim()
+  const own = new Set(changed(base, ours))
+  const incoming = new Set(changed(base, theirs))
+  const both = [...incoming].filter((path) => own.has(path))
+  const extra = new Set([
+    ...changed(ours, commit).filter((path) => !incoming.has(path)),
+    ...changed(theirs, commit).filter((path) => !own.has(path))
+  ])
+  return [
+    ...both.map((path) => `${name} 中，主干与本需求都改过：${path}`),
+    ...[...extra].map((path) => `${name} 的结果与两边都不一致：${path}`)
+  ]
+}
+
+// Verified SHA 须由审验报告写明；唯一例外是此后只合入了互不影响的主干改动。
+function reportProblems({ head, dir, spec, verified, main, allowed }) {
+  const { reports, problems } = readReports(head, dir)
+  const current = reports.filter((report) => spec.startsWith(report.spec))
+  if (current.length === 0) return [...problems, 'evidence/ 中没有针对当前 Spec SHA 的审验报告（须为 .md，并写明 Verified SHA 与 Spec SHA）']
+  const reported = (commit) => current.some((report) => commit.startsWith(report.verified))
+  if (reported(verified)) return []
+  const between = []
+  for (const row of git('rev-list', '--first-parent', '--parents', verified, `^${spec}`).split('\n').filter(Boolean)) {
+    const [commit, ...parents] = row.split(' ')
+    if (reported(commit)) {
+      return between.flatMap(([sha, from]) => {
+        if (from.length === 2) return mergeProblems(sha, from, main)
+        if (from.length !== 1) return [`合并提交 ${short(sha)} 有多个来源，无法核对`]
+        return changed(from[0], sha).filter((path) => !allowed(path)).map((path) => `审验报告之后的提交 ${short(sha)} 改动了 ${path}`)
+      })
+    }
+    between.push([commit, parents])
+  }
+  const known = [...new Set(current.map((report) => short(report.verified)))].join('、')
+  return [...problems, `审验报告写的是 ${known}，与 Verified SHA ${short(verified)} 对不上`]
+}
+
 function runIntegrate(values, reqId) {
   if (!values.base) throw new UsageError('integrate 阶段必须用 --base 传入派发基线')
   requireSha('--base', values.base)
@@ -349,6 +409,14 @@ function run() {
     MUTABLE.some((name) => (name.endsWith('/') ? path.startsWith(`${base}/${name}`) : path === `${base}/${name}`))
   const outside = (from, to, allowed) => changed(from, to).filter((path) => !allowed(path))
 
+  const main = values.main && resolveCommit(values.main, '主干')
+  const ownSpec = (path) => capabilities.some((name) => path === `openspec/specs/${name}/spec.md`)
+  const own = (path) => path.startsWith(`${active}/`) || path.startsWith(`${dir}/`) || ownSpec(path)
+  if (delivery !== undefined) {
+    const allowed = archived ? own : mutable(active)
+    check('report', 'Verified SHA 与审验报告一致', reportProblems({ head, dir, spec, verified, main, allowed }))
+  }
+
   if (!archived) {
     check('3', '审验后只改动了白名单文件', outside(verified, head, mutable(active)))
   } else {
@@ -357,8 +425,6 @@ function run() {
     ).trim()
     if (!archiveCommit) throw new UsageError(`无法定位 ${dir} 的归档提交`)
     const before = resolveCommit(`${archiveCommit}^1`, '归档前提交')
-    const ownSpec = (path) => capabilities.some((name) => path === `openspec/specs/${name}/spec.md`)
-    const own = (path) => path.startsWith(`${active}/`) || path.startsWith(`${dir}/`) || ownSpec(path)
 
     // 归档后主干前移会在归档提交之后产生新的 Verified SHA，两段历史须分别检查。
     if (isAncestor(archiveCommit, verified)) {
@@ -378,15 +444,14 @@ function run() {
     }
     warnings.push(`合并内容须由人确认：git diff ${short(before)} ${short(head)} -- openspec/specs/`)
 
-    if (values.main) {
-      const base = git('merge-base', resolveCommit(values.main, '主干'), head).trim()
+    if (main) {
+      const base = git('merge-base', main, head).trim()
       const foreign = changed(base, head).filter((path) => path.startsWith('openspec/') && !own(path))
       check('openspec', '相对主干未改动其他需求或能力的规格', foreign)
     }
   }
 
-  if (values.main) {
-    const main = resolveCommit(values.main, '主干')
+  if (main) {
     check('main', '主干未前移', isAncestor(main, verified) ? [] : [`${values.main}（${short(main)}）未包含在 Verified SHA 中，须合入主干并重新验证`])
   }
 
