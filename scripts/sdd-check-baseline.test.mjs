@@ -76,12 +76,21 @@ class Repo {
     this.git('commit', '-q', '-m', message)
     return this.git('rev-parse', 'HEAD')
   }
-  deliver(dir = DIR, rows = MATRIX) {
+  // 审验报告默认与交付报告一致；report 为 false 时保留已有报告，模拟主 Agent 自行更新 Verified SHA。
+  deliver(dir = DIR, rows = MATRIX, report = true) {
+    if (report) this.report(this.verified, this.spec, dir)
     this.write(
       `${dir}/delivery.md`,
       `- **代码审验基线（Verified SHA）**：\`${this.verified}\`\n- **业务规格基线（Spec SHA）**：\`${this.spec}\`（Spec 版本 \`v1.0\`）\n\n| 编号 | 摘要 | 状态 | 验证证据 |\n| :--- | :--- | :--- | :--- |\n${rows.map((row) => `| ${row.join(' | ')} |`).join('\n')}\n`
     )
     return this.commit('delivery')
+  }
+  report(verified, spec = this.spec, dir = DIR, name = 'report.md') {
+    this.write(`${dir}/evidence/${name}`, `# 审验报告\n\n- **Verified SHA**：\`${verified}\`（候选提交加验收测试）\n- **Spec SHA**：\`${spec}\`\n`)
+  }
+  mergeMain() {
+    this.git('merge', '-q', '--no-edit', 'main')
+    this.verified = this.git('rev-parse', 'HEAD')
   }
   archive() {
     mkdirSync(join(this.path, dirname(ARCHIVE)), { recursive: true })
@@ -281,6 +290,96 @@ test('归档后主干前移：合入并重新验证后通过，期间改动其�
   repo.verified = repo.commit('foreign spec')
   repo.deliver(ARCHIVE)
   expect(repo.check(ID, '--phase', 'merge', '--main', 'main'), 1, ['openspec'])
+})
+
+test('审验后改动代码，再把 Verified SHA 改成新提交会失败', () => {
+  const repo = new Repo()
+  repo.deliver()
+  repo.write('src/app.js', 'changed')
+  repo.verified = repo.commit('change after verify')
+  repo.deliver(DIR, MATRIX, false)
+  expect(repo.check(ID, '--phase', 'uat', '--main', 'main'), 1, ['report'])
+  expect(repo.check(ID, '--phase', 'uat'), 1, ['report'])
+  repo.archive()
+  expect(repo.check(ID, '--phase', 'merge', '--main', 'main'), 1, ['report'])
+})
+
+test('没有审验报告，或报告未写明双基线、对应旧规格、写有多个基线时会失败', () => {
+  const none = new Repo()
+  none.deliver(DIR, MATRIX, false)
+  expect(none.check(ID, '--phase', 'uat'), 1, ['report'])
+
+  const spec = '- **Spec SHA**：'
+  for (const text of [
+    (r) => `结论 PASS，Verified SHA 是 ${r.verified}`,
+    (r) => `- **Verified SHA**：\`${r.verified}\`\n`,
+    (r) => `- **Verified SHA**：\`${r.verified}\`\n${spec}\`${r.git('rev-parse', 'main')}\`\n`,
+    (r) => `- **Verified SHA**：\`${r.verified}\`\n- **Verified SHA**：\`${r.spec}\`\n${spec}\`${r.spec}\`\n`
+  ]) {
+    const repo = new Repo()
+    repo.write(`${DIR}/evidence/report.md`, text(repo))
+    repo.deliver(DIR, MATRIX, false)
+    expect(repo.check(ID, '--phase', 'uat'), 1, ['report'])
+  }
+})
+
+test('审验报告：文件名不限，可有多轮，SHA 可用缩写', () => {
+  const repo = new Repo()
+  repo.report(repo.spec, repo.spec, DIR, 'round-1.md')
+  repo.write(`${DIR}/evidence/第 2 轮/结论.md`, `## 双基线\r\n- Verified SHA：\`${repo.verified.slice(0, 10)}\`\r\n- Spec SHA: \`${repo.spec.slice(0, 10)}\`\r\n`)
+  repo.deliver(DIR, MATRIX, false)
+  expect(repo.check(ID, '--phase', 'uat'), 0)
+})
+
+test('只合入互不影响的主干改动时，可沿用原审验报告', () => {
+  const repo = new Repo()
+  repo.deliver()
+  repo.advanceMain()
+  repo.mergeMain()
+  repo.deliver(DIR, MATRIX, false)
+  expect(repo.check(ID, '--phase', 'uat', '--main', 'main'), 0)
+  expect(repo.check(ID, '--phase', 'uat'), 2) // 不知道主干是哪个，无法判断合并来源
+  repo.archive()
+  repo.advanceMain('src/more.js')
+  repo.mergeMain()
+  repo.deliver(ARCHIVE, MATRIX, false)
+  expect(repo.check(ID, '--phase', 'merge', '--main', 'main'), 0)
+})
+
+test('合入主干时夹带改动、丢弃主干改动、改到同一文件或来源不是主干会失败', () => {
+  const attempt = (prepare) => {
+    const repo = new Repo()
+    repo.deliver()
+    prepare(repo)
+    repo.verified = repo.git('rev-parse', 'HEAD')
+    repo.deliver(DIR, MATRIX, false)
+    return repo.check(ID, '--phase', 'uat', '--main', 'main')
+  }
+  const amend = (repo) => {
+    repo.git('add', '-A')
+    repo.git('commit', '-q', '--amend', '--no-edit')
+  }
+  expect(attempt((repo) => {
+    repo.advanceMain()
+    repo.mergeMain()
+    repo.write('src/app.js', 'smuggled')
+    amend(repo)
+  }), 1, ['report'])
+  expect(attempt((repo) => {
+    repo.advanceMain()
+    repo.git('merge', '-q', '-s', 'ours', '--no-edit', 'main')
+  }), 1, ['report'])
+  expect(attempt((repo) => {
+    repo.advanceMain('src/app.js')
+    repo.git('merge', '-q', '-X', 'ours', '--no-edit', 'main')
+  }), 1, ['report'])
+  expect(attempt((repo) => {
+    repo.git('checkout', '-q', '-b', 'other', 'main')
+    repo.write('src/other.js', 'x')
+    repo.commit('other')
+    repo.git('checkout', '-q', `feat/${ID}`)
+    repo.git('merge', '-q', '--no-edit', 'other')
+  }), 1, ['report'])
 })
 
 // 只替换第一行矩阵，返回该交付报告的检查结果。

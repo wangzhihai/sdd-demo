@@ -91,6 +91,7 @@ class Repo {
     return { spec, verified: this.commit('implement') }
   }
   deliver({ spec, verified }, id = ID) {
+    this.write(`openspec/changes/${id}/evidence/report.md`, `- **Verified SHA**：\`${verified}\`\n- **Spec SHA**：\`${spec}\`\n`)
     this.write(
       `openspec/changes/${id}/delivery.md`,
       `- **代码审验基线（Verified SHA）**：\`${verified}\`\n- **业务规格基线（Spec SHA）**：\`${spec}\`\n\n| 编号 | 摘要 | 状态 | 证据 |\n| --- | --- | --- | --- |\n| AC-01 | 领取 | 通过 | exit 0 |\n`
